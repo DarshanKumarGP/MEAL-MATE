@@ -1,0 +1,7 @@
+/.live-build/
+/backend/.env
+/backend/mealmate_env/
+**/__pycache__/
+*.py[cod]
+/backend/staticfiles/
+/backend/*.sqlite3

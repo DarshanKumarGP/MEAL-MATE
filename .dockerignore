@@ -1,0 +1,9 @@
+.git
+.live-build
+backend/.env
+backend/mealmate_env
+backend/staticfiles
+backend/*.sqlite3
+**/__pycache__
+frontend/build
+frontend/node_modules

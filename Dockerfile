@@ -38,7 +38,7 @@ ENV DEBUG=False
 ENV ALLOWED_HOSTS=.railway.app
 
 # Run collectstatic to gather static files correctly for production serving
-RUN python manage.py collectstatic --noinput
+RUN SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: DB_USER= DB_PASSWORD= DB_HOST= DB_PORT= python manage.py collectstatic --noinput
 
 # Gunicorn command to run the application on port 8000
 CMD ["gunicorn", "mealmate_project.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]

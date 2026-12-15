@@ -7,13 +7,13 @@ from decouple import config, Csv
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Security Settings
-SECRET_KEY = config('SECRET_KEY', default='change-me-in-env')
+SECRET_KEY = config('SECRET_KEY')
 DEBUG = config('DEBUG', default=True, cast=bool)
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
 
 # Razorpay Configuration
-RAZORPAY_KEY_ID = 'rzp_test_RIFybs9gcoLRhg' 
-RAZORPAY_KEY_SECRET = 'eZOLIQuI1Af6QxNb6CzsR5JB'
+RAZORPAY_KEY_ID = config('RAZORPAY_KEY_ID', default='')
+RAZORPAY_KEY_SECRET = config('RAZORPAY_KEY_SECRET', default='')
 
 # Application definition
 INSTALLED_APPS = [
