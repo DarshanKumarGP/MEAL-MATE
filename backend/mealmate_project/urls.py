@@ -38,7 +38,7 @@ from apps.core.storage import media
 def health(request):
     with connection.cursor() as cursor:
         cursor.execute('SELECT 1')
-    return JsonResponse({'status': 'ok'})
+    return JsonResponse({'status': 'ok', 'release': 'neon-1'})
 
 def client_file(request, name):
     path = settings.CLIENT_DIR / name

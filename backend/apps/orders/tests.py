@@ -55,6 +55,8 @@ class Flows(APITestCase):
         r = self.client.post('/api/orders/reviews/',review,format='json')
         self.assertEqual(r.status_code,201,r.data)
         self.assertEqual(self.client.post('/api/orders/reviews/',review,format='json').status_code,400)
+        self.assertEqual(self.client.post(path+'reorder/').status_code,200)
+        self.assertEqual(self.client.get('/api/orders/cart-items/').data['count'],1)
 
     @override_settings(RAZORPAY_ENABLED=True)
     @patch('apps.payments.views.gateway')

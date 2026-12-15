@@ -46,6 +46,7 @@ class OrderSerializer(serializers.ModelSerializer):
         }
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='menu_item.category.name',read_only=True)
     menu_item_name = serializers.CharField(source='menu_item.name', read_only=True)
     menu_item_price = serializers.DecimalField(source='menu_item.price', max_digits=8, decimal_places=2, read_only=True)
     subtotal = serializers.ReadOnlyField()

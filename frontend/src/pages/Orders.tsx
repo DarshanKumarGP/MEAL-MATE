@@ -97,6 +97,13 @@ const Orders: React.FC = () => {
     setExpandedOrder(orderId);
   };
 
+  const reorder = async (orderId: number) => {
+    try {
+      await api.post('/orders/orders/' + orderId + '/reorder/');
+      navigate('/cart');
+    } catch (error:any) { alert(error.response?.data?.detail || 'Could not reorder these items.'); }
+  };
+
   const getStatusConfig = (status: string) => {
     return statusConfig[status as keyof typeof statusConfig] || statusConfig.PENDING;
   };
@@ -498,6 +505,7 @@ const Orders: React.FC = () => {
                       {isExpanded ? '▲ Hide Items' : '▼ View Items'}
                     </button>
                     
+                    {isExpanded && <button onClick={() => reorder(order.id)} style={{padding:10,borderRadius:8,background:'#FF6B35',border:0,color:'white',cursor:'pointer'}}>Reorder at current prices</button>}
                     {isExpanded && order.items && (
                       <div style={{ 
                         marginTop: '12px',

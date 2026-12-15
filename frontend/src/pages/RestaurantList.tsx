@@ -49,7 +49,7 @@ const RestaurantList: React.FC = () => {
       // Apply filters
       if (filters && Object.keys(filters).length > 0) {
         Object.entries(filters).forEach(([key, val]) => {
-          if (val !== '' && val !== undefined && val !== null) {
+          if (val !== false && val !== '' && val !== undefined && val !== null) {
             params.append(key, String(val));
           }
         });

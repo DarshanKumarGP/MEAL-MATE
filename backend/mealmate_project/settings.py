@@ -112,7 +112,13 @@ WSGI_APPLICATION = 'mealmate_project.wsgi.application'
 ASGI_APPLICATION = 'mealmate_project.asgi.application'
 
 # Database
-DATABASES = {'default': dj_database_url.parse(config('DATABASE_URL', default='sqlite:///local.sqlite3' if DEBUG else ''), conn_max_age=60, conn_health_checks=True)}
+database_url = os.environ.get('NEON_DATABASE_URL') or config('DATABASE_URL', default='sqlite:///local.sqlite3' if DEBUG else '')
+if os.getenv('RENDER') and not os.getenv('NEON_DATABASE_URL') and not DEBUG:
+    raise RuntimeError('NEON_DATABASE_URL is required for the hosted service')
+DATABASES = {'default': dj_database_url.parse(database_url, conn_max_age=60, conn_health_checks=True)}
+if 'postgresql' in DATABASES['default']['ENGINE']:
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+    DATABASES['default'].setdefault('OPTIONS', {})['prepare_threshold'] = None
 
 # Payment Configuration
 PAYMENT_CONFIG = {

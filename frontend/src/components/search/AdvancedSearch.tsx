@@ -41,8 +41,8 @@ const AdvancedSearch: React.FC<AdvancedSearchProps> = ({ onFiltersChange, initia
   const [showAdvanced, setShowAdvanced] = useState(false);
 
 
-  const cuisineTypes = ['All', 'Indian', 'Chinese', 'Italian', 'Mexican', 'Thai', 'American', 'Continental', 'Fast Food'];
-  const cities = ['All', 'Mumbai', 'Delhi', 'Bangalore', 'Chennai', 'Kolkata', 'Hyderabad', 'Pune'];
+  const cuisineTypes = ['All', 'Indian', 'Chinese', 'Italian', 'Mexican', 'Thai', 'American', 'Continental', 'Fast Food','Desserts'];
+  const cities = ['All', 'Mumbai', 'Delhi', 'Bengaluru', 'Foodville', 'Chennai', 'Kolkata', 'Hyderabad', 'Pune'];
   const sortOptions = [
     { value: '-average_rating', label: 'Rating (High to Low)' },
     { value: 'average_rating', label: 'Rating (Low to High)' },

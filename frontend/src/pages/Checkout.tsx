@@ -152,6 +152,7 @@ const Checkout: React.FC = () => {
             addToast(`Payment successful! Order #${order.order_number}`, 'success');
             navigate(`/orders/${order.id}`);
           } catch (error) {
+            setOrderLoading(false);
             console.error('Payment verification failed:', error);
             addToast('Payment verification failed. Please contact support.', 'error');
           }

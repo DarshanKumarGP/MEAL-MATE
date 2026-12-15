@@ -34,6 +34,7 @@ interface Order {
   };
   status: string;
   total_amount: string;
+  final_amount: string;
   created_at: string;
   items: Array<{
     menu_item_name: string;
@@ -157,7 +158,7 @@ const RestaurantDashboard: React.FC = () => {
 
       const revenueThisMonth = orderData
         .filter((order: Order) => new Date(order.created_at) >= thisMonth)
-        .reduce((sum: number, order: Order) => sum + parseFloat(order.total_amount), 0);
+        .reduce((sum: number, order: Order) => sum + parseFloat(order.final_amount), 0);
 
       // Generate daily orders for last 7 days
       const dailyOrders = [];
@@ -184,7 +185,7 @@ const RestaurantDashboard: React.FC = () => {
             itemCounts[item.menu_item_name] = {
               name: item.menu_item_name,
               count: item.quantity,
-              category: 'Unknown' // You might want to fetch this from menu items
+              category: (item as any).category_name || 'Menu'
             };
           }
         });
@@ -724,7 +725,7 @@ const RestaurantDashboard: React.FC = () => {
                           fontSize: theme.typography.fontSize.sm,
                           color: theme.colors.gray[600]
                         }}>
-                          ₹{order.total_amount}
+                          ₹{order.final_amount}
                         </div>
                       </div>
                       <div>

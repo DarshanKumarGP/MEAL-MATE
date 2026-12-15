@@ -5,6 +5,7 @@ from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets, mixins
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, PermissionDenied
@@ -70,7 +71,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         user = self.request.user
         params = self.request.query_params
-        orders = Order.objects.select_related('customer','restaurant').prefetch_related('items__menu_item')
+        orders = Order.objects.select_related('customer','restaurant').prefetch_related('items__menu_item__category')
         if 'restaurant' in params:
             orders = orders.filter(restaurant_id=params['restaurant'])
             if not user.is_staff:
@@ -114,6 +115,21 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         if method == 'COD':
             CartItem.objects.filter(pk__in=[l.pk for l in lines]).delete()
         return Response(self.get_serializer(order).data, status=201)
+
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def reorder(self, request, pk=None):
+        user = User.objects.select_for_update().get(pk=request.user.pk)
+        order = get_object_or_404(Order, pk=pk, customer=user, restaurant__status='ACTIVE')
+        cart, _ = Cart.objects.get_or_create(user=user)
+        if cart.items.exists():
+            raise ValidationError({'detail':'Please clear your cart before reordering.'})
+        for line in order.items.select_related('menu_item'):
+            if not line.menu_item.is_available:
+                raise ValidationError({'detail':f'{line.menu_item.name} is currently unavailable.'})
+            CartItem.objects.create(cart=cart,menu_item=line.menu_item,quantity=line.quantity,
+                                    unit_price=line.menu_item.price,special_instructions=line.special_instructions)
+        return Response({'status':'added'})
 
     @transaction.atomic
     def partial_update(self,request,pk=None):
