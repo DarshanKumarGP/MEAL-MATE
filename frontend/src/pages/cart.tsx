@@ -1,0 +1,637 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import CartItemCard from '../components/cart/CartItemCard';
+
+interface MenuItem {
+  id: number;
+  name: string;
+  image?: string;
+  description?: string;
+}
+
+interface CartItemData {
+  id: number;
+  subtotal: number;
+  menu_item_name: string;
+  menu_item_image?: string;
+  menu_item_description?: string;
+  created_at: string;
+  updated_at: string;
+  quantity: number;
+  special_instructions?: string;
+  unit_price: string;
+  delivery_fee: string;
+  cart: number;
+  menu_item: number;
+}
+
+const Cart: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+  const [cartItems, setCartItems] = useState<CartItemData[]>([]);
+  const [menuItems, setMenuItems] = useState<{ [key: number]: MenuItem }>({});
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState<number | null>(null);
+  const [promoCode, setPromoCode] = useState('');
+  const [discount, setDiscount] = useState(({SAVE10:10,FIRST20:20,WELCOME15:15} as Record<string,number>)[sessionStorage.getItem('promo') || ''] || 0);
+  const [showPromo, setShowPromo] = useState(false);
+
+  const fetchMenuItemDetails = async (menuItemIds: number[]) => {
+    try {
+      const menuItemsData: { [key: number]: MenuItem } = {};
+      
+      // Fetch details for each menu item
+      await Promise.all(
+        menuItemIds.map(async (itemId) => {
+          try {
+            const response = await api.get(`/restaurants/menu-items/${itemId}/`);
+            menuItemsData[itemId] = response.data;
+          } catch (error) {
+            console.error(`Failed to fetch menu item ${itemId}:`, error);
+          }
+        })
+      );
+      
+      setMenuItems(menuItemsData);
+    } catch (error) {
+      console.error('Failed to fetch menu item details:', error);
+    }
+  };
+
+    const fetchCartItems = useCallback(async () => {
+  try {
+    const response = await api.get('/orders/cart-items/');
+    const items = response.data.results || response.data || [];
+    setCartItems(items);
+    
+    // Extract unique menu item IDs with proper typing
+    const allMenuItemIds: number[] = items.map((item: CartItemData) => item.menu_item);
+    const uniqueMenuItemIds = new Set<number>(allMenuItemIds);
+    const menuItemIds: number[] = Array.from(uniqueMenuItemIds);
+    
+    if (menuItemIds.length > 0) {
+      await fetchMenuItemDetails(menuItemIds);
+    }
+  } catch (error) {
+    console.error('Failed to fetch cart items:', error);
+    addToast('Failed to load cart items', 'error');
+  } finally {
+    setLoading(false);
+  }
+}, [addToast]);
+
+
+  useEffect(() => {
+    if (user) {
+      fetchCartItems();
+    }
+  }, [user, fetchCartItems]);
+
+  const updateQuantity = async (itemId: number, newQuantity: number) => {
+    if (newQuantity <= 0) {
+      removeItem(itemId);
+      return;
+    }
+
+    setUpdating(itemId);
+    try {
+      await api.patch(`/orders/cart-items/${itemId}/`, {
+        quantity: newQuantity
+      });
+      await fetchCartItems();
+      addToast('Cart updated successfully', 'success');
+    } catch (error) {
+      console.error('Failed to update quantity:', error);
+      addToast('Failed to update cart', 'error');
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const removeItem = async (itemId: number) => {
+    setUpdating(itemId);
+    try {
+      await api.delete(`/orders/cart-items/${itemId}/`);
+      await fetchCartItems();
+      addToast('Item removed from cart', 'success');
+    } catch (error) {
+      console.error('Failed to remove item:', error);
+      addToast('Failed to remove item', 'error');
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const applyPromoCode = () => {
+    const code = promoCode.toUpperCase().trim();
+    sessionStorage.setItem('promo', ['SAVE10','FIRST20','WELCOME15'].includes(code) ? code : '');
+    if (code === 'SAVE10') {
+      setDiscount(10);
+      addToast('10% discount applied!', 'success');
+    } else if (code === 'FIRST20') {
+      setDiscount(20);
+      addToast('20% discount applied!', 'success');
+    } else if (code === 'WELCOME15') {
+      setDiscount(15);
+      addToast('15% welcome discount applied!', 'success');
+    } else {
+      addToast('Invalid promo code', 'error');
+      setDiscount(0);
+    }
+  };
+
+  const calculateTotals = () => {
+    const subtotal = cartItems.reduce((total, item) => 
+      total + (parseFloat(item.unit_price) * item.quantity), 0
+    );
+    
+    const deliveryFee = Number(cartItems[0]?.delivery_fee || 0);
+    const discountAmount = (subtotal * discount) / 100;
+    const taxes = subtotal * 0.05;
+    const total = subtotal + deliveryFee + taxes - discountAmount;
+
+    return {
+      subtotal: subtotal.toFixed(2),
+      deliveryFee: deliveryFee.toFixed(2),
+      discount: discountAmount.toFixed(2),
+      taxes: taxes.toFixed(2),
+      total: total.toFixed(2)
+    };
+  };
+
+  if (loading) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #FFF5F0 0%, #FFE8DD 100%)',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ 
+            width: 60, 
+            height: 60, 
+            border: '4px solid #FFE8DD',
+            borderTop: '4px solid #FF6B35',
+            borderRadius: '50%',
+            margin: '0 auto 20px',
+            animation: 'spin 1s linear infinite'
+          }} />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          <p style={{ color: '#666', fontSize: 16 }}>Loading your delicious cart...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!cartItems.length) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #FFF5F0 0%, #FFE8DD 100%)',
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+        padding: '40px 20px'
+      }}>
+        <div style={{
+          maxWidth: '500px',
+          margin: '0 auto',
+          background: 'white',
+          borderRadius: '24px',
+          padding: '60px 40px',
+          textAlign: 'center',
+          boxShadow: '0 8px 32px rgba(255, 107, 53, 0.1)',
+          border: '1px solid rgba(255, 107, 53, 0.08)'
+        }}>
+          <div style={{ 
+            fontSize: '100px', 
+            marginBottom: '24px',
+            background: 'linear-gradient(135deg, #FF6B35, #FF8555)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            filter: 'drop-shadow(0 4px 8px rgba(255, 107, 53, 0.3))'
+          }}>
+            🍽️
+          </div>
+          <h2 style={{
+            fontSize: '32px',
+            fontWeight: '700',
+            background: 'linear-gradient(135deg, #333 0%, #666 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            margin: '0 0 16px 0'
+          }}>
+            Your cart is empty
+          </h2>
+          <p style={{
+            fontSize: '16px',
+            color: '#666',
+            margin: '0 0 40px 0',
+            lineHeight: 1.6
+          }}>
+            Looks like you haven't added anything to your cart yet. 
+            Start exploring delicious food from your favorite restaurants!
+          </p>
+          <button
+            onClick={() => navigate('/restaurants')}
+            style={{
+              background: 'linear-gradient(135deg, #FF6B35 0%, #FF8555 100%)',
+              color: 'white',
+              border: 'none',
+              padding: '16px 32px',
+              borderRadius: '16px',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              boxShadow: '0 8px 24px rgba(255, 107, 53, 0.3)',
+              transition: 'all 0.3s ease',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              margin: '0 auto'
+            }}
+            onMouseOver={(e) => {
+              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.boxShadow = '0 12px 32px rgba(255, 107, 53, 0.4)';
+            }}
+            onMouseOut={(e) => {
+              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 107, 53, 0.3)';
+            }}
+          >
+            <span>🏪</span>
+            Browse Restaurants
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const totals = calculateTotals();
+
+  return (
+    <div style={{
+      minHeight: '100vh',
+      background: 'linear-gradient(135deg, #FFF5F0 0%, #FFE8DD 100%)',
+      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+      padding: '20px'
+    }}>
+      <div style={{
+        maxWidth: '1400px',
+        margin: '0 auto'
+      }}>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: window.innerWidth > 768 ? '1fr 420px' : '1fr',
+          gap: '24px'
+        }}>
+          {/* Cart Items Section */}
+          <div>
+            {/* Header */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '24px',
+              flexWrap: 'wrap',
+              gap: '16px'
+            }}>
+              <div>
+                <h1 style={{
+                  fontSize: '36px',
+                  fontWeight: '800',
+                  margin: '0 0 8px 0',
+                  background: 'linear-gradient(135deg, #FF6B35 0%, #FF8555 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent'
+                }}>
+                  Your Cart
+                </h1>
+                <p style={{
+                  fontSize: '16px',
+                  color: '#666',
+                  margin: 0
+                }}>
+                  {cartItems.length} {cartItems.length === 1 ? 'item' : 'items'} • Ready to checkout
+                </p>
+              </div>
+              <button
+                onClick={() => navigate('/restaurants')}
+                style={{
+                  background: 'white',
+                  color: '#FF6B35',
+                  border: '2px solid #FF6B35',
+                  padding: '12px 24px',
+                  borderRadius: '12px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 4px 12px rgba(255, 107, 53, 0.1)'
+                }}
+                onMouseOver={(e) => {
+                  e.currentTarget.style.background = '#FF6B35';
+                  e.currentTarget.style.color = 'white';
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.background = 'white';
+                  e.currentTarget.style.color = '#FF6B35';
+                  e.currentTarget.style.transform = 'translateY(0)';
+                }}
+              >
+                <span>➕</span>
+                Add More Items
+              </button>
+            </div>
+
+            {/* Cart Items */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {cartItems.map(item => {
+                const menuItem = menuItems[item.menu_item];
+                return (
+                  <CartItemCard
+                    key={item.id}
+                    id={item.id}
+                    name={item.menu_item_name}
+                    unitPrice={parseFloat(item.unit_price)}
+                    quantity={item.quantity}
+                    specialInstructions={item.special_instructions}
+                    image={menuItem?.image}
+                    description={menuItem?.description}
+                    updating={updating === item.id}
+                    onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
+                    onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
+                    onRemove={() => removeItem(item.id)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Order Summary Sidebar */}
+          <div>
+            <div style={{
+              background: 'white',
+              borderRadius: '24px',
+              padding: '28px',
+              boxShadow: '0 12px 40px rgba(0,0,0,0.12)',
+              border: '1px solid rgba(255, 107, 53, 0.08)',
+              position: 'sticky',
+              top: '20px'
+            }}>
+              <h2 style={{
+                fontSize: '24px',
+                fontWeight: '800',
+                color: '#333',
+                margin: '0 0 24px 0',
+                background: 'linear-gradient(135deg, #333 0%, #666 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent'
+              }}>
+                Bill Details
+              </h2>
+
+              {/* Promo Code Section */}
+              <div style={{
+                marginBottom: '24px',
+                padding: '20px',
+                background: 'linear-gradient(135deg, #FEF3E2 0%, #FFF7ED 100%)',
+                borderRadius: '16px',
+                border: '2px dashed #FB923C'
+              }}>
+                <button
+                  onClick={() => setShowPromo(!showPromo)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    padding: 0
+                  }}
+                >
+                  <span style={{
+                    fontSize: '16px',
+                    fontWeight: '700',
+                    color: '#EA580C',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}>
+                    🎟️ Apply Promo Code
+                  </span>
+                  <span style={{ 
+                    color: '#EA580C',
+                    fontSize: '16px',
+                    transform: showPromo ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 0.3s ease'
+                  }}>
+                    ▼
+                  </span>
+                </button>
+                
+                {showPromo && (
+                  <div style={{ marginTop: '16px' }}>
+                    <div style={{
+                      display: 'flex',
+                      gap: '8px',
+                      marginBottom: '12px'
+                    }}>
+                      <input
+                        type="text"
+                        placeholder="Enter promo code"
+                        value={promoCode}
+                        onChange={(e) => setPromoCode(e.target.value)}
+                        style={{
+                          flex: 1,
+                          padding: '12px 16px',
+                          border: '2px solid #E2E8F0',
+                          borderRadius: '12px',
+                          fontSize: '14px',
+                          outline: 'none',
+                          background: 'white',
+                          transition: 'border-color 0.2s ease'
+                        }}
+                        onFocus={(e) => e.currentTarget.style.borderColor = '#FF6B35'}
+                        onBlur={(e) => e.currentTarget.style.borderColor = '#E2E8F0'}
+                      />
+                      <button
+                        onClick={applyPromoCode}
+                        style={{
+                          background: 'linear-gradient(135deg, #FF6B35 0%, #FF8555 100%)',
+                          color: 'white',
+                          border: 'none',
+                          padding: '12px 20px',
+                          borderRadius: '12px',
+                          fontSize: '14px',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 12px rgba(255, 107, 53, 0.3)',
+                          transition: 'transform 0.2s ease'
+                        }}
+                        onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+                        onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                      >
+                        Apply
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#666', lineHeight: 1.4 }}>
+                      Try: <strong>SAVE10</strong>, <strong>FIRST20</strong>, or <strong>WELCOME15</strong>
+                    </div>
+                    {discount > 0 && (
+                      <div style={{
+                        marginTop: '12px',
+                        padding: '8px 12px',
+                        background: '#DCFCE7',
+                        borderRadius: '8px',
+                        border: '1px solid #BBF7D0'
+                      }}>
+                        <p style={{
+                          fontSize: '13px',
+                          color: '#166534',
+                          margin: 0,
+                          fontWeight: '600'
+                        }}>
+                          ✅ {discount}% discount applied successfully!
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Price Breakdown */}
+              <div style={{
+                borderTop: '2px solid #F1F5F9',
+                paddingTop: '20px'
+              }}>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  marginBottom: '16px'
+                }}>
+                  <span style={{ color: '#666', fontSize: '15px' }}>Item Total</span>
+                  <span style={{ fontSize: '15px', fontWeight: '600' }}>₹{totals.subtotal}</span>
+                </div>
+                
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  marginBottom: '16px'
+                }}>
+                  <span style={{ color: '#666', fontSize: '15px' }}>Delivery Fee</span>
+                  <span style={{ fontSize: '15px', fontWeight: '600' }}>₹{totals.deliveryFee}</span>
+                </div>
+                
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  marginBottom: '16px'
+                }}>
+                  <span style={{ color: '#666', fontSize: '15px' }}>Taxes & Charges</span>
+                  <span style={{ fontSize: '15px', fontWeight: '600' }}>₹{totals.taxes}</span>
+                </div>
+
+                {discount > 0 && (
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    marginBottom: '16px'
+                  }}>
+                    <span style={{ color: '#22C55E', fontSize: '15px', fontWeight: '500' }}>
+                      Discount ({discount}%)
+                    </span>
+                    <span style={{ color: '#22C55E', fontSize: '15px', fontWeight: '700' }}>
+                      -₹{totals.discount}
+                    </span>
+                  </div>
+                )}
+
+                <div style={{
+                  borderTop: '2px solid #F1F5F9',
+                  paddingTop: '20px',
+                  marginTop: '20px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  marginBottom: '32px'
+                }}>
+                  <span style={{
+                    fontSize: '20px',
+                    fontWeight: '800',
+                    color: '#333'
+                  }}>
+                    To Pay
+                  </span>
+                  <span style={{
+                    fontSize: '24px',
+                    fontWeight: '800',
+                    color: '#FF6B35'
+                  }}>
+                    ₹{totals.total}
+                  </span>
+                </div>
+
+                <button
+                  onClick={() => navigate('/checkout')}
+                  style={{
+                    width: '100%',
+                    background: 'linear-gradient(135deg, #FF6B35 0%, #FF8555 100%)',
+                    color: 'white',
+                    border: 'none',
+                    padding: '18px',
+                    borderRadius: '16px',
+                    fontSize: '18px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    boxShadow: '0 8px 24px rgba(255, 107, 53, 0.3)',
+                    transition: 'all 0.3s ease',
+                    marginBottom: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px'
+                  }}
+                  onMouseOver={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                    e.currentTarget.style.boxShadow = '0 12px 32px rgba(255, 107, 53, 0.4)';
+                  }}
+                  onMouseOut={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 8px 24px rgba(255, 107, 53, 0.3)';
+                  }}
+                >
+                  <span>🚀</span>
+                  Proceed to Checkout
+                </button>
+
+                <p style={{
+                  fontSize: '12px',
+                  color: '#94A3B8',
+                  textAlign: 'center',
+                  margin: 0,
+                  lineHeight: 1.5
+                }}>
+                  By placing your order, you agree to our <br />
+                  <strong>Terms & Conditions</strong> and <strong>Privacy Policy</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Cart;

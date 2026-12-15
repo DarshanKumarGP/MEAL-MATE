@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.env
+*.sqlite3
+backend/staticfiles/
+frontend/build/
+node_modules/
+backend/templates/
+backend/static/
+backend/mealmate_project/settings_old.py
+backend/mealmate_project/settings/

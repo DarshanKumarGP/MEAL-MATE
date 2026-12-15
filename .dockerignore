@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/.env
+**/__pycache__
+**/*.sqlite3
+frontend/build
+backend/staticfiles
+backend/mealmate_project/settings_old.py
+backend/mealmate_project/settings
